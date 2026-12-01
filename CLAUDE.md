@@ -46,3 +46,7 @@ ln -s "$PWD/.agent/skills/<name>"            ~/.gemini/config/skills/<name>
 ```
 
 There are no package scripts, no test runner, and no CI. Validation is "does the CLI load it without complaint."
+
+## Local runtime state
+
+`.omc/` (created by the oh-my-claudecode plugin: sessions, state, project memory) is local runtime state and is gitignored. Never commit it or treat it as part of the vault.

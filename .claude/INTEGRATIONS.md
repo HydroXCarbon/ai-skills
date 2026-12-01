@@ -13,6 +13,7 @@ Reference list of plugins and MCP servers used with Claude Code in this vault. R
 /plugin install frontend-design@claude-plugins-official
 /plugin install code-simplifier@claude-plugins-official
 claude plugin install context7@claude-plugins-official
+claude plugin install postman@claude-plugins-official
 
 # Buildomator (third-party marketplace)
 /plugin marketplace add buildomator/marketplace
