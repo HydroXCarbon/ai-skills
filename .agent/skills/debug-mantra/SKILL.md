@@ -10,8 +10,9 @@ description: "Use when any debugging session starts — the user reports a bug, 
 A four-step discipline that governs the whole debugging session. The mantra
 block is recited verbatim in the first response, then the four gates are
 applied in order — no fix is proposed until each gate is satisfied. The
-output is a confirmed root cause plus a breadcrumb ledger, which becomes the
-raw material for [`post-mortem`](../post-mortem/SKILL.md).
+output is a confirmed root cause plus a breadcrumb ledger, exported as a
+debug report under `docs/hypotheses/` (Step 6), which becomes the raw
+material for [`post-mortem`](../post-mortem/SKILL.md).
 
 The mantra is a constraint **you** carry through the session — not advice to
 deliver back to the user.
@@ -104,8 +105,109 @@ what changed, what happened, what it ruled in or out.
   certain. Run that next instead of churning on adjacent runs.
 - Update the ledger after every run. It is your memory across the session.
 
-Once the cause is confirmed and the fix is validated, offer to hand the ledger
-to [`post-mortem`](../post-mortem/SKILL.md).
+## Step 6 — Export the debug report
+
+When the session ends — cause confirmed, or stopped with candidates still open
+— write the report to a file. Do not leave the findings only in chat.
+
+- **Path:** `docs/hypotheses/<ticket-or-slug>.md` in the current repo. Create
+  the folder if missing. It is separate from the `docs/postmortems/` folder
+  used by [`post-mortem`](../post-mortem/SKILL.md).
+- Write the file, then print the path.
+- Fill every section from the Step 5 ledger. **Never invent** evidence, runs,
+  or results that are not in the ledger. If a section has no facts, write
+  *"None recorded."*
+
+Use these blocks in this order. **Summary and Symptom are mandatory**, plus
+exactly **one** of Hypotheses or Root cause, never both:
+
+- **Root cause not confirmed** → include Hypotheses, omit Root cause.
+- **Root cause confirmed** → include Root cause, omit Hypotheses.
+
+The rest are conditional but usually present.
+
+### 1. Summary *(mandatory)*
+
+One paragraph. What broke, in user/workload terms, and who or what is affected
+(versions, configs, workaround if one exists). The root cause in one sentence
+(or "not confirmed"). The fix status. A reader who stops here should have the
+right answer.
+
+### 2. Symptom *(mandatory)*
+
+What was actually observed — exact error text, log line, stack frame, perf
+number. Concrete identifiers; don't paraphrase the failure mode. Then the
+repro: steps, inputs, environment, the runnable artifact (test, script,
+command), and the repro rate (deterministic, or N% flake).
+
+### 3. Hypotheses *(only when root cause is NOT confirmed)*
+
+Omit this section entirely once the root cause is confirmed.
+
+The candidate causes still standing, **ranked most-likely first**. One entry
+per hypothesis:
+
+- **Status:** Open, or Rejected (keep rejected ones that were seriously
+  considered, so nobody re-chases them).
+- **Likelihood:** High / Medium / Low, with a one-line reason for the rank.
+- **Evidence for / against:** cite ledger entries.
+- **Disproof attempted:** what was run to try to kill it, and the result.
+- **Link to symptom:** how it would produce the failure. For rejected ones,
+  say where the chain breaks.
+
+End with the **single experiment** that would settle the top-ranked
+hypothesis.
+
+### 4. Root cause *(only when confirmed)*
+
+Omit this section entirely while the root cause is not confirmed. When it is
+confirmed, this is the **only** cause section — no Hypotheses list.
+
+The confirmed mechanism, in full depth. **Code identifiers welcome** —
+function names, file paths, branch conditions, commit SHAs. Walk the cause
+chain end to end, then link it to the symptom: why the failure surfaced where
+it did, even when that is far from the defect.
+
+### 5. Fix options
+
+Per option: what changes, why it fixes the cause rather than hiding the
+symptom, risk or side effects, and effort. Mark the **recommended** option.
+If a fix was applied, link the PR / commit.
+
+- **Root cause confirmed** → options for that one cause, recommended first.
+- **Not confirmed** → **ranked in the same order as the hypotheses**, one
+  option set per hypothesis, so every possible cause has a fix path.
+
+### 6. Validation
+
+How the fix was verified — the original repro now passes, test names, soak or
+stress runs. State exactly which configurations were covered and which were
+not. If unvalidated, say so. Never imply broader coverage than you have.
+
+### 7. Breadcrumb ledger
+
+A table copied from the Step 5 ledger. Columns: `#`, what changed, what
+happened, what it ruled in or out.
+
+### 8. Why it slipped through
+
+Pick the real reason: CI gap, latent code, workload gap, incomplete prior fix,
+or review miss. Blameless — describe the gap, not the person. Omit if unknown.
+
+### 9. Open questions and risks
+
+Unresolved hypotheses, unexplained observations, assumptions made, and what
+was not tested.
+
+### 10. Follow-ups and cleanup
+
+Concrete next steps outside the fix itself. Each item: what + owner + tracking
+artifact (regression test, CI gap, refactor, docs). If none, write *"None —
+the fix is sufficient."* Then confirm every `[DBG-*]` probe was removed (and
+the grep that proved it), plus any temp files or env changes left behind.
+
+After writing, offer to hand the report to
+[`post-mortem`](../post-mortem/SKILL.md) once the fix is validated.
 
 ## Open questions
 
@@ -130,3 +232,5 @@ If there is no repro at all, stop and ask via `ask_question`:
 - If you catch yourself proposing a fix without a reliable repro, stop and
   return to Step 2.
 - Remove every `[DBG-*]` probe before the session ends.
+- Always export the Step 6 report before ending the session. Rank hypotheses
+  and fix options most-likely first, and never invent ledger facts.
