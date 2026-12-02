@@ -71,6 +71,11 @@ Use these blocks in this order. **Summary, Root cause, Fix, and Validation are
 mandatory.** The rest are conditional but usually present. Produce the draft as
 a single chat block.
 
+- **Title:** the first line of the draft is an H1 in the form
+  `# Post-mortem: <short bug description>`. The numbered blocks below follow
+  as H2s.
+  - Example: `# Post-mortem: Checkout hangs on empty cart`
+
 ### 1. Summary *(mandatory)*
 
 One paragraph. What broke, in user/workload terms. What fixed it, in one

@@ -106,15 +106,15 @@ what changed, what happened, what it ruled in or out.
   certain. Run that next instead of churning on adjacent runs.
 - Update the ledger after every run. It is your memory across the session.
 
-## Step 6 — Export the debug report
+## Step 6 — Draft the record
 
 When the session ends — cause confirmed, or stopped with candidates still open
 — write the report to a file. Do not leave the findings only in chat.
-
-- **Path:** `docs/hypotheses/<ticket-or-slug>.md` in the current repo. Create
-  the folder if missing. It is separate from the `docs/postmortems/` folder
-  used by [`post-mortem`](../post-mortem/SKILL.md).
-- Use the Write tool, then print the path.
+- **Path:** `docs/hypotheses/<ticket-or-slug>.md` in the current repo. 
+- **Title:** the first line of the file is an H1 in the form
+  `# Bug Report: <short bug description>`. The numbered blocks below follow
+  as H2s.
+  - Example: `# Bug Report: Checkout hangs on empty cart`
 - Fill every section from the Step 5 ledger. **Never invent** evidence, runs,
   or results that are not in the ledger. If a section has no facts, write
   *"None recorded."*
@@ -200,15 +200,100 @@ or review miss. Blameless — describe the gap, not the person. Omit if unknown.
 Unresolved hypotheses, unexplained observations, assumptions made, and what
 was not tested.
 
-### 10. Follow-ups and cleanup
-
-Concrete next steps outside the fix itself. Each item: what + owner + tracking
-artifact (regression test, CI gap, refactor, docs). If none, write *"None —
-the fix is sufficient."* Then confirm every `[DBG-*]` probe was removed (and
-the grep that proved it), plus any temp files or env changes left behind.
-
 After writing, offer to hand the report to
 [`post-mortem`](../post-mortem/SKILL.md) once the fix is validated.
+
+## Tone
+
+Engineer-to-engineer, evidence first. The report is a working record of an
+investigation, not a polished write-up of a finished fix (that is
+[`post-mortem`](../post-mortem/SKILL.md)'s job):
+
+- **Code identifiers are first-class.** Function names, file paths, branch
+  conditions, commit SHAs, line numbers — keep them so the next person can grep
+  their way back.
+- **Cite the ledger.** Every claim points at a ledger entry (`#3`, `#5`). A
+  claim with no entry behind it does not go in the report.
+- **Confidence lives in the labels, not the prose.** Use Status and Likelihood
+  to express certainty. Don't hedge sentences with "might", "seems to", or
+  "possibly" — state what was observed, then label how sure you are.
+- **Report negative results.** A rejected hypothesis and a disproof that failed
+  are findings. Keep them so nobody re-chases them.
+- **Blameless.** Describe the gap, never the person.
+- **Active voice, concrete subjects, short paragraphs.**
+
+## Worked example — checkout hangs on empty cart (root cause confirmed)
+
+Illustrative only — the identifiers and numbers below are made up to show the
+shape. Never copy them into a real report.
+
+> # Bug Report: Checkout hangs on empty cart
+>
+> ## 1. Summary
+>
+> `POST /checkout` never returns when the cart has zero items, so the browser
+> spinner runs until the 30 s gateway timeout. Affects v2.4.0 and later; the
+> workaround is to disable the "free shipping" promo flag. Root cause: the
+> promo loop in `applyPromos` waits on a discount total that is never set for
+> an empty cart. Fix applied in PR #212.
+>
+> ## 2. Symptom
+>
+> `POST /checkout` with `{"items": []}` hangs; gateway returns `504` after
+> 30 s. No error in the app log; the last line is `[checkout] applying promos`.
+> Repro: `tests/checkout_empty_cart.test.ts` — deterministic, fails 10/10 runs,
+> 1.2 s to hang-detect with a 1 s test timeout.
+>
+> ## 4. Root cause
+>
+> `applyPromos` in `src/checkout/promos.ts:58` loops
+> `while (discount === undefined)` and relies on `computeDiscount` to assign
+> `discount`. `computeDiscount` returns early on `items.length === 0`
+> (`promos.ts:34`) without assigning it, so the loop never exits. The hang
+> surfaces in the request handler, several frames away from the early return.
+> The early return was added in commit `a1b2c3d`.
+>
+> ## 5. Fix options
+>
+> 1. **(Recommended)** Initialise `discount = 0` and replace the `while` with a
+>    single call. Fixes the cause: the loop condition no longer depends on a
+>    side effect. Low risk, ~10 lines.
+> 2. Guard `applyPromos` with `if (!items.length) return 0`. Hides the
+>    symptom; the same loop would still hang on any other early return.
+>
+> ## 6. Validation
+>
+> `tests/checkout_empty_cart.test.ts` now passes 10/10. Existing
+> `tests/checkout.test.ts` suite green. Not tested with the free-shipping flag
+> enabled in staging.
+>
+> ## 7. Breadcrumb ledger
+>
+> | # | What changed | What happened | Ruled in / out |
+> |---|--------------|---------------|----------------|
+> | 1 | Sent `{"items": []}` | Hangs, 10/10 | Repro is deterministic |
+> | 2 | Sent `{"items": [x]}` | Returns in 80 ms | Empty cart is the trigger |
+> | 3 | Debugger on `applyPromos` | Stuck at `promos.ts:58`, `discount` undefined | Rules out the gateway and DB |
+> | 4 | Disabled free-shipping flag | Still hangs | Rules out the promo flag as the cause |
+> | 5 | Assigned `discount = 0` before the loop | Returns in 90 ms | Confirms the cause |
+>
+> ## 8. Why it slipped through
+>
+> CI gap — no test exercised an empty cart.
+>
+> ## 9. Open questions and risks
+>
+> Other callers of `computeDiscount` were not audited for the same early
+> return.
+
+What this does that a chat summary can't: names every code identifier, ties
+each claim to a ledger entry, keeps the disproof run (#4) that eliminated the
+obvious suspect, states validation coverage honestly, and carries exactly one
+cause section.
+
+When the root cause is **not** confirmed, swap section 4 for a ranked
+Hypotheses list (section 3) and give Fix options per hypothesis in the same
+order.
 
 ## Open questions
 
