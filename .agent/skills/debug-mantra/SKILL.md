@@ -168,7 +168,14 @@ function names, file paths, branch conditions, commit SHAs. Walk the cause
 chain end to end, then link it to the symptom: why the failure surfaced where
 it did, even when that is far from the defect.
 
-### 5. Fix options
+### 5. Why it produced the symptom *(only when root cause is confirmed)*
+
+Link root cause to symptom. Often non-obvious — the bug is in
+`tadaLaunchPrepare` but the visible failure is a customer training run hanging
+hours later. Walk the chain so a reader who only knows the symptom can connect
+it back without re-deriving it.
+
+### 6. Fix options
 
 Per option: what changes, why it fixes the cause rather than hiding the
 symptom, risk or side effects, and effort. Mark the **recommended** option.
@@ -178,28 +185,34 @@ If a fix was applied, link the PR / commit.
 - **Not confirmed** → **ranked in the same order as the hypotheses**, one
   option set per hypothesis, so every possible cause has a fix path.
 
-### 6. Validation
+### 7. How it was found
 
-How the fix was verified — the original repro now passes, test names, soak or
-stress runs. State exactly which configurations were covered and which were
-not. If unvalidated, say so. Never imply broader coverage than you have.
+Short. The debugging path:
 
-### 7. Breadcrumb ledger
+- What repro made it deterministic.
+- What tools cracked it (debugger, source tracing, knob enumeration, in-code
+  instrumentation — the `debug-mantra` Step 3 cascade).
+- Hypotheses tried and rejected, one line each for why.
+- The single experiment that confirmed the cause.
+
+This section is for the next debugger — make it learnable.
+
+### 8. Breadcrumb ledger
 
 A table copied from the Step 5 ledger. Columns: `#`, what changed, what
 happened, what it ruled in or out.
 
-### 8. Why it slipped through
+### 9. Why it slipped through
 
 Pick the real reason: CI gap, latent code, workload gap, incomplete prior fix,
 or review miss. Blameless — describe the gap, not the person. Omit if unknown.
 
-### 9. Open questions and risks
+### 10. Open questions and risks
 
 Unresolved hypotheses, unexplained observations, assumptions made, and what
 was not tested.
 
-### 10. Follow-ups and cleanup
+### 11. Follow-ups and cleanup
 
 Concrete next steps outside the fix itself. Each item: what + owner + tracking
 artifact (regression test, CI gap, refactor, docs). If none, write *"None —

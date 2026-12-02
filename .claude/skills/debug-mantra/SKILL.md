@@ -169,7 +169,14 @@ function names, file paths, branch conditions, commit SHAs. Walk the cause
 chain end to end, then link it to the symptom: why the failure surfaced where
 it did, even when that is far from the defect.
 
-### 5. Fix options
+### 5. Why it produced the symptom *(only when root cause is confirmed)*
+
+Link root cause to symptom. Often non-obvious — the bug is in
+`tadaLaunchPrepare` but the visible failure is a customer training run hanging
+hours later. Walk the chain so a reader who only knows the symptom can connect
+it back without re-deriving it.
+
+### 6. Fix options
 
 Per option: what changes, why it fixes the cause rather than hiding the
 symptom, risk or side effects, and effort. Mark the **recommended** option.
@@ -179,23 +186,29 @@ If a fix was applied, link the PR / commit.
 - **Not confirmed** → **ranked in the same order as the hypotheses**, one
   option set per hypothesis, so every possible cause has a fix path.
 
-### 6. Validation
+### 7. How it was found
 
-How the fix was verified — the original repro now passes, test names, soak or
-stress runs. State exactly which configurations were covered and which were
-not. If unvalidated, say so. Never imply broader coverage than you have.
+Short. The debugging path:
 
-### 7. Breadcrumb ledger
+- What repro made it deterministic.
+- What tools cracked it (debugger, source tracing, knob enumeration, in-code
+  instrumentation — the `debug-mantra` Step 3 cascade).
+- Hypotheses tried and rejected, one line each for why.
+- The single experiment that confirmed the cause.
+
+This section is for the next debugger — make it learnable.
+
+### 8. Breadcrumb ledger
 
 A table copied from the Step 5 ledger. Columns: `#`, what changed, what
 happened, what it ruled in or out.
 
-### 8. Why it slipped through
+### 9. Why it slipped through
 
 Pick the real reason: CI gap, latent code, workload gap, incomplete prior fix,
 or review miss. Blameless — describe the gap, not the person. Omit if unknown.
 
-### 9. Open questions and risks
+### 10. Open questions and risks
 
 Unresolved hypotheses, unexplained observations, assumptions made, and what
 was not tested.
@@ -253,7 +266,16 @@ shape. Never copy them into a real report.
 > surfaces in the request handler, several frames away from the early return.
 > The early return was added in commit `a1b2c3d`.
 >
-> ## 5. Fix options
+> ## 5. Why it produced the symptom
+>
+> The defect is the early return in `computeDiscount`, but the visible failure
+> is in the request handler: `applyPromos` keeps polling `discount`, which the
+> early return never assigns. No exception is raised, so the app log stops at
+> `[checkout] applying promos` and the gateway reports a timeout, not an error.
+> Only an empty cart takes the early return, which is why non-empty carts
+> never showed it.
+>
+> ## 6. Fix options
 >
 > 1. **(Recommended)** Initialise `discount = 0` and replace the `while` with a
 >    single call. Fixes the cause: the loop condition no longer depends on a
@@ -261,13 +283,15 @@ shape. Never copy them into a real report.
 > 2. Guard `applyPromos` with `if (!items.length) return 0`. Hides the
 >    symptom; the same loop would still hang on any other early return.
 >
-> ## 6. Validation
+> ## 7. How it was found
 >
-> `tests/checkout_empty_cart.test.ts` now passes 10/10. Existing
-> `tests/checkout.test.ts` suite green. Not tested with the free-shipping flag
-> enabled in staging.
+> A 1 s test timeout on `{"items": []}` made the hang deterministic (#1).
+> Comparing against a one-item cart (#2) isolated the empty cart, and the
+> debugger (#3) showed the stall at `promos.ts:58`. Rejected: the free-shipping
+> flag (#4), since the hang persisted with it disabled. The experiment that
+> confirmed the cause: assigning `discount = 0` before the loop (#5).
 >
-> ## 7. Breadcrumb ledger
+> ## 8. Breadcrumb ledger
 >
 > | # | What changed | What happened | Ruled in / out |
 > |---|--------------|---------------|----------------|
@@ -277,19 +301,20 @@ shape. Never copy them into a real report.
 > | 4 | Disabled free-shipping flag | Still hangs | Rules out the promo flag as the cause |
 > | 5 | Assigned `discount = 0` before the loop | Returns in 90 ms | Confirms the cause |
 >
-> ## 8. Why it slipped through
+> ## 9. Why it slipped through
 >
 > CI gap — no test exercised an empty cart.
 >
-> ## 9. Open questions and risks
+> ## 10. Open questions and risks
 >
 > Other callers of `computeDiscount` were not audited for the same early
 > return.
 
 What this does that a chat summary can't: names every code identifier, ties
 each claim to a ledger entry, keeps the disproof run (#4) that eliminated the
-obvious suspect, states validation coverage honestly, and carries exactly one
-cause section.
+obvious suspect, explains why a defect in `computeDiscount` showed up as a
+hang in the handler, records how it was found, and carries exactly one cause
+section.
 
 When the root cause is **not** confirmed, swap section 4 for a ranked
 Hypotheses list (section 3) and give Fix options per hypothesis in the same
